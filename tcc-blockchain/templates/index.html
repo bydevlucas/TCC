@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ nome }} · Blockchain de Certificados</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ec;
+          --brand:#1f5f8b; --ok:#1e7d4f; --okbg:#e6f4ec; --bad:#b3261e; --badbg:#fbe9e7; --warn:#8a5a00; --warnbg:#fff4dc; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink) }
+  header { background:var(--brand); color:#fff; padding:18px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
+  header h1 { margin:0; font-size:20px } header small { opacity:.85 }
+  .pill { padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; background:rgba(255,255,255,.18) }
+  nav { display:flex; gap:4px; padding:0 28px; background:#fff; border-bottom:1px solid var(--line) }
+  nav button { border:0; background:none; padding:14px 16px; font:inherit; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent }
+  nav button.active { color:var(--brand); border-color:var(--brand); font-weight:600 }
+  main { max-width:1100px; margin:24px auto; padding:0 20px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:18px }
+  h2 { margin:0 0 12px; font-size:17px }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px }
+  input, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:7px; font:inherit }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+  .btn { margin-top:14px; background:var(--brand); color:#fff; border:0; border-radius:7px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer }
+  .btn.sec { background:#fff; color:var(--brand); border:1px solid var(--brand) } .btn.danger { background:var(--bad) }
+  .result { margin-top:16px; padding:14px 16px; border-radius:8px; display:none }
+  .result.ok { display:block; background:var(--okbg); color:var(--ok) } .result.bad { display:block; background:var(--badbg); color:var(--bad) }
+  .result.warn { display:block; background:var(--warnbg); color:var(--warn) }
+  .result b.big { font-size:18px; display:block; margin-bottom:6px }
+  .kv { display:grid; grid-template-columns:170px 1fr; gap:3px 12px; color:var(--ink); font-size:14px } .kv span:nth-child(odd){ color:var(--muted) }
+  code, .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; word-break:break-all }
+  .chain { display:flex; flex-direction:column; gap:10px }
+  .block { border:1px solid var(--line); border-left:5px solid var(--brand); border-radius:8px; padding:12px 14px; background:#fff }
+  .block.genesis { border-left-color:var(--muted) } .block h3 { margin:0 0 6px; font-size:15px }
+  .link { color:var(--muted); font-size:12px; text-align:center }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px } .stat { background:var(--bg); border-radius:8px; padding:12px } .stat b { display:block; font-size:20px }
+  pre.log { background:#111827; color:#d1e7ff; padding:12px; border-radius:8px; max-height:260px; overflow:auto; font-size:12.5px }
+  .hidden { display:none } .muted { color:var(--muted); font-size:13px }
+  @media (max-width:700px){ .row,.stats{ grid-template-columns:1fr } .kv{ grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🎓 {{ nome }}</h1><small>{{ instituicao or "Nó verificador (sem chave de emissão)" }}</small></div>
+  <span class="pill" id="pillStatus">carregando…</span>
+</header>
+<nav>
+  <button data-tab="verificar" class="active">Verificar documento</button>
+  {% if instituicao %}<button data-tab="emitir">Emitir / revogar</button>{% endif %}
+  <button data-tab="blocos">Blocos</button>
+  <button data-tab="rede">Rede</button>
+</nav>
+<main>
+  <!-- VERIFICAR -->
+  <section id="tab-verificar">
+    <div class="card">
+      <h2>Verificar autenticidade</h2>
+      <p class="muted">Envie o PDF do diploma (comparamos o hash SHA-256) ou informe o código do certificado.</p>
+      <div class="row">
+        <div><label>Arquivo do documento</label><input type="file" id="vArquivo"></div>
+        <div><label>…ou código do certificado</label><input id="vId" placeholder="ex.: 3f2a9c1e-…"></div>
+      </div>
+      <button class="btn" onclick="verificar()">Verificar</button>
+      <div class="result" id="vRes"></div>
+    </div>
+  </section>
+
+  <!-- EMITIR -->
+  <section id="tab-emitir" class="hidden">
+    <div class="card">
+      <h2>Emitir certificado</h2>
+      <p class="muted">O registro é assinado com a chave privada de <b>{{ instituicao }}</b> e difundido para a rede.</p>
+      <label>Token administrativo</label><input type="password" id="token" placeholder="definido ao iniciar o nó">
+      <div class="row">
+        <div><label>Tipo</label><select id="eTipo"><option>Diploma</option><option>Histórico Acadêmico</option><option>Certificado</option></select></div>
+        <div><label>Ano</label><input id="eAno" value="2024" required></div>
+      </div>
+      <label>Titular</label><input id="eTitular" placeholder="Nome completo" required>
+      <label>Curso</label><input id="eCurso" placeholder="ex.: Tecnologia em Análise e Desenvolvimento de Sistemas" required>
+      <label>PDF do documento (opcional — só o hash vai para a blockchain)</label><input type="file" id="eArquivo">
+      <button class="btn" onclick="emitir()">Assinar e enviar</button>
+      <button class="btn sec" onclick="minerar()">Criar bloco com os pendentes</button>
+      <div class="result" id="eRes"></div>
+    </div>
+    <div class="card">
+      <h2>Revogar certificado</h2>
+      <div class="row">
+        <div><label>Código do certificado</label><input id="rId"></div>
+        <div><label>Motivo</label><input id="rMotivo" placeholder="ex.: emitido com erro"></div>
+      </div>
+      <button class="btn danger" onclick="revogar()">Revogar</button>
+      <div class="result" id="rRes"></div>
+    </div>
+    {% if demo %}
+    <div class="card">
+      <h2>Demonstração: adulterar este nó</h2>
+      <p class="muted">Simula um atacante alterando o banco de dados local. Observe a cadeia ficar inválida e ser reparada pela rede na próxima sincronização.</p>
+      <div class="row">
+        <div><label>Bloco nº</label><input id="dBloco" value="1"></div>
+        <div><label>Novo titular</label><input id="dValor" value="Carlos (FALSO)"></div>
+      </div>
+      <button class="btn danger" onclick="adulterar()">Adulterar bloco</button>
+      <div class="result" id="dRes"></div>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- BLOCOS -->
+  <section id="tab-blocos" class="hidden">
+    <div class="card"><h2>Cadeia de blocos <button class="btn sec" style="margin:0 0 0 10px;padding:4px 12px" onclick="carregarBlocos()">atualizar</button></h2>
+      <div class="chain" id="chain"></div></div>
+  </section>
+
+  <!-- REDE -->
+  <section id="tab-rede" class="hidden">
+    <div class="card">
+      <h2>Estado do nó</h2>
+      <div class="stats">
+        <div class="stat"><span class="muted">Altura</span><b id="sAltura">–</b></div>
+        <div class="stat"><span class="muted">Pendentes</span><b id="sPend">–</b></div>
+        <div class="stat"><span class="muted">Peers</span><b id="sPeers">–</b></div>
+        <div class="stat"><span class="muted">Consenso</span><b id="sDif">–</b></div>
+      </div>
+      <label>Peers conectados</label><div class="mono" id="peers"></div>
+      <button class="btn sec" onclick="post('/consenso').then(atualizarStatus)">Forçar consenso agora</button>
+      <label>Log do nó</label><pre class="log" id="log"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+try { $("token") && ($("token").value = sessionStorage.getItem("token") || ""); } catch(e) {}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "blocos") carregarBlocos();
+});
+function token() { const t = $("token") ? $("token").value : ""; try { sessionStorage.setItem("token", t); } catch(e) {} return t; }
+async function post(url, body, isForm) {
+  const opt = { method:"POST", headers:{ "X-Admin-Token": token() } };
+  if (isForm) opt.body = body; else { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body || {}); }
+  const r = await fetch(url, opt); return { status:r.status, data: await r.json() };
+}
+function show(el, cls, html) { el.className = "result " + cls; el.innerHTML = html; }
+
+async function verificar() {
+  const el = $("vRes"), f = $("vArquivo").files[0], id = $("vId").value.trim();
+  let r;
+  if (f) { const fd = new FormData(); fd.append("arquivo", f); r = await fetch("/verificar/arquivo", { method:"POST", body:fd }); }
+  else if (id) r = await fetch("/verificar?id=" + encodeURIComponent(id));
+  else return show(el, "warn", "Selecione um arquivo ou informe um código.");
+  const d = await r.json();
+  if (!d.encontrado) return show(el, "bad", `<b class="big">✖ Documento NÃO encontrado na blockchain</b>
+      Este documento não foi registrado por nenhuma instituição autorizada, ou foi alterado.${d.hash_documento ? `<br><span class="mono">hash calculado: ${d.hash_documento}</span>` : ""}`);
+  const rec = d.registro, x = rec.dados;
+  const cls = d.status === "VÁLIDO" ? "ok" : "bad";
+  show(el, cls, `<b class="big">${d.status === "VÁLIDO" ? "✔ Documento AUTÊNTICO" : "✖ Documento REVOGADO"}</b>
+    <div class="kv">
+      <span>Titular</span><span>${esc(x.titular)}</span><span>Documento</span><span>${esc(x.certificado)} — ${esc(x.curso)} (${esc(x.ano)})</span>
+      <span>Instituição</span><span>${esc(d.instituicao_nome)}</span><span>Assinatura digital</span><span>válida (ECDSA P-256)</span>
+      <span>Bloco</span><span>#${d.bloco} · ${d.confirmacoes} confirmação(ões)${d.bloco_selado_por ? " · selado por " + esc(d.bloco_selado_por) : ""}</span><span>Código</span><span class="mono">${esc(rec.id)}</span>
+      ${d.revogacao ? `<span>Motivo da revogação</span><span>${esc(d.revogacao.registro.dados.motivo)}</span>` : ""}
+    </div>`);
+}
+async function emitir() {
+  // campos obrigatórios: o navegador destaca o primeiro vazio e mostra o aviso
+  for (const id of ["eTitular", "eCurso", "eAno"]) {
+    if (!$(id).value.trim()) { $(id).value = ""; $(id).reportValidity();
+      return show($("eRes"), "warn", "Preencha titular, curso e ano antes de assinar."); }
+  }
+  const fd = new FormData();
+  fd.append("certificado", $("eTipo").value); fd.append("ano", $("eAno").value);
+  fd.append("titular", $("eTitular").value); fd.append("curso", $("eCurso").value);
+  if ($("eArquivo").files[0]) fd.append("arquivo", $("eArquivo").files[0]);
+  const { status, data } = await post("/certificados", fd, true);
+  if (status === 201) show($("eRes"), "ok", `<b>Registro assinado e na fila.</b> Código do certificado:<br><span class="mono">${data.registro.id}</span><br>Clique em “Criar bloco” para gravá-lo na cadeia.`);
+  else show($("eRes"), "bad", esc(data.motivo || data.erro));
+}
+async function minerar() {
+  const { status, data } = await post("/minerar");
+  if (status === 201) show($("eRes"), "ok", `<b>Bloco #${data.bloco.index} criado</b> — ${data.bloco.consenso === "poa" ? "selado por " + esc(data.bloco.autor) : "nonce " + data.bloco.nonce}<br><span class="mono">${data.bloco.hash}</span>`);
+  else if (status === 200) show($("eRes"), "warn", "Nenhum registro na fila. Primeiro preencha o formulário e clique em <b>Assinar e enviar</b>; depois crie o bloco.");
+  else show($("eRes"), "bad", esc(data.motivo));
+  atualizarStatus();
+}
+async function revogar() {
+  const { status, data } = await post("/revogar", { certificado_id:$("rId").value.trim(), motivo:$("rMotivo").value });
+  show($("rRes"), status === 201 ? "ok" : "bad", status === 201 ? "Revogação assinada e na fila. Crie um bloco para confirmar." : esc(data.motivo || data.erro));
+}
+async function adulterar() {
+  const { data } = await post("/demo/adulterar", { bloco:+$("dBloco").value, campo:"titular", valor:$("dValor").value });
+  show($("dRes"), data.cadeia_valida ? "ok" : "bad", data.erro ? esc(data.erro) : `Cadeia válida? <b>${data.cadeia_valida}</b><br>${esc(data.motivo || "")}`);
+  atualizarStatus();
+}
+async function carregarBlocos() {
+  const d = await (await fetch("/cadeia")).json();
+  $("chain").innerHTML = d.cadeia.map((b, i) => `
+    ${i ? '<div class="link">⬇ previous_hash aponta para o bloco acima</div>' : ""}
+    <div class="block ${i ? "" : "genesis"}">
+      <h3>Bloco #${b.index} ${i ? "" : "(gênese)"} <span class="muted">· ${esc(b.timestamp)} · ${!i ? "consenso " + (b.consenso === "poa" ? "PoA" : "PoW") : b.consenso === "poa" ? "selado por " + esc(b.autor) : "nonce " + b.nonce}</span></h3>
+      <div class="kv"><span>hash</span><span class="mono">${b.hash}</span><span>previous_hash</span><span class="mono">${b.previous_hash}</span></div>
+      ${b.records.map(r => `<div class="muted" style="margin-top:6px">• <b>${r.tipo}</b> — ${esc(r.tipo === "emissao" ? r.dados.titular + " · " + r.dados.certificado + " · " + r.dados.instituicao : "certificado " + r.dados.certificado_id)} <span class="mono">(${r.id.slice(0,8)}…)</span></div>`).join("")}
+    </div>`).join("");
+}
+async function atualizarStatus() {
+  try {
+    const s = await (await fetch("/status")).json();
+    $("pillStatus").textContent = s.cadeia_valida ? `✔ cadeia válida · ${s.altura} blocos · ${s.peers.length} peers` : "✖ CADEIA INVÁLIDA";
+    $("pillStatus").style.background = s.cadeia_valida ? "rgba(255,255,255,.18)" : "#b3261e";
+    $("sAltura").textContent = s.altura; $("sPend").textContent = s.pendentes;
+    $("sPeers").textContent = s.peers.length; $("sDif").textContent = s.consenso === "poa" ? "PoA" : "PoW (" + s.dificuldade + ")";
+    $("peers").innerHTML = s.peers.map(esc).join("<br>") || "nenhum";
+    $("log").textContent = s.log.join("\n");
+  } catch (e) { $("pillStatus").textContent = "nó inacessível"; }
+}
+atualizarStatus(); setInterval(atualizarStatus, 3000);
+</script>
+</body>
+</html>

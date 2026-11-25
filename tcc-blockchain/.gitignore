@@ -1,0 +1,9 @@
+# chaves privadas NUNCA vão para o Git
+chaves/
+*.pem
+# cadeias salvas localmente
+data/
+__pycache__/
+.pytest_cache/
+.venv/
+.env

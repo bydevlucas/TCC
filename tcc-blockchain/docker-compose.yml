@@ -1,0 +1,51 @@
+# Três nós na MESMA instância EC2, cada um num contêiner.
+# Antes: gere as chaves (tools/gerar_chaves.py) e crie o arquivo .env com:
+#   IP_PUBLICO=1.2.3.4        (IP público da EC2 — de preferência um Elastic IP)
+#   ADMIN_TOKEN=uma-senha-forte
+# Os nós se enxergam pelo IP público, assim notebooks de fora recebem endereços alcançáveis.
+# Para testar no seu PC, prefira rodar com python (ver README), sem Docker.
+# Subir:   docker compose up -d --build
+# Logs:    docker compose logs -f
+# Parar:   docker compose down
+# Consenso: Prova de Autoridade (padrão). Para comparar com Prova de Trabalho,
+# acrescente CONSENSO: pow (e DIFICULDADE: "4") em TODOS os nós.
+x-no: &no
+  build: .
+  restart: unless-stopped
+  volumes:
+    - ./instituicoes.json:/app/instituicoes.json:ro
+    - ./chaves:/app/chaves:ro
+    - ./data:/app/data
+
+services:
+  no-ifg:
+    <<: *no
+    ports: ["5000:5000"]
+    environment:
+      PORTA: "5000"
+      NOME_NO: "Nó IFG Formosa"
+      INSTITUICAO: ifg-formosa
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      URL_PUBLICA: http://${IP_PUBLICO}:5000
+      PEERS: http://${IP_PUBLICO}:5001,http://${IP_PUBLICO}:5002
+      DEMO: "1"
+
+  no-ufmg:
+    <<: *no
+    ports: ["5001:5001"]
+    environment:
+      PORTA: "5001"
+      NOME_NO: "Nó UFMG"
+      INSTITUICAO: ufmg
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      URL_PUBLICA: http://${IP_PUBLICO}:5001
+      PEERS: http://${IP_PUBLICO}:5000
+
+  no-verificador:
+    <<: *no
+    ports: ["5002:5002"]
+    environment:
+      PORTA: "5002"
+      NOME_NO: "Nó Verificador (empregador)"
+      URL_PUBLICA: http://${IP_PUBLICO}:5002
+      PEERS: http://${IP_PUBLICO}:5000

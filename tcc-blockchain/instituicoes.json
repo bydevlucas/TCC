@@ -1,0 +1,10 @@
+{
+  "ifg-formosa": {
+    "nome": "Instituto Federal de Goiás - Câmpus Formosa",
+    "chave_publica": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEj+5B6m8lpOkY1qyE9tJ9M1WF4KuJ\nVUdqTcX8uOzttkjxoqJXXEBEBBhyfD56G/VQu9YcP6nKyVAe3SliXYwVYQ==\n-----END PUBLIC KEY-----\n"
+  },
+  "ufmg": {
+    "nome": "Universidade Federal de Minas Gerais",
+    "chave_publica": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBoCYqj1Ve5XhaP3VNIfuFERA6ov4\nc3DLU5+moeGH3nb4k6Ydano4b2AKNDH27EieR5GaP9MeBAglcNzUdkTY7w==\n-----END PUBLIC KEY-----\n"
+  }
+}
