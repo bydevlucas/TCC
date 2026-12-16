@@ -1,9 +1,5 @@
-/tcc-blockchain.zip
-/TCC.ipynb
-/TCC_Lucas.pdf
 .ssh/
 *.pem
 *.tar.gz
-*.zip
 .venv/
 .env
